@@ -896,6 +896,16 @@ static __always_inline size_t testmod_inline_len(size_t len)
 	return len;
 }
 
+/* The inlined function argument is the address of this module data. */
+int bpf_testmod_inline_data = 1;
+
+static __always_inline int testmod_inline_addr(int *data)
+{
+	/* Keep an instruction in the inline site and the data address used. */
+	asm volatile("" : "+r"(data));
+	return *data;
+}
+
 #include "bpf_testmod_retval.c"
 
 noinline ssize_t
@@ -910,6 +920,9 @@ bpf_testmod_test_write(struct file *file, struct kobject *kobj,
 	};
 
 	trace_bpf_testmod_test_write_bare_tp(current, &ctx);
+
+	if (!testmod_inline_addr(&bpf_testmod_inline_data))
+		return -EINVAL;
 
 	return bpf_testmod_retval_called(len) ?: -EIO; /* always fail */
 }
